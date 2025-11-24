@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>七品牌營運系統 (最終穩定版)</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary: #4f46e5; --fb: #1877F2; --ig: #E1306C; --web: #10b981;
+            --bg: #f8fafc; --text: #334155; --header-height: 140px;
+            --up: #10b981; --down: #ef4444; --flat: #94a3b8; --gold: #f59e0b;
+        }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); padding: 0; margin: 0; padding-top: var(--header-height); }
+        .container { max-width: 1280px; margin: 0 auto; padding: 20px; }
+        
+        /* Header */
+        .sticky-header { position: fixed; top: 0; left: 0; right: 0; background: white; box-shadow: 0 4px 10px rgba(0,0,0,0.1); z-index: 1000; padding: 10px 20px; display: flex; flex-direction: column; gap: 10px; }
+        .top-row { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #f1f5f9; padding-bottom: 8px; }
+        .nav-bar { display: flex; gap: 8px; overflow-x: auto; align-items: center; white-space: nowrap; padding-bottom: 5px; scroll-behavior: smooth; }
+        .nav-btn { padding: 6px 14px; border-radius: 20px; background: #f1f5f9; color: #64748b; text-decoration: none; font-size: 0.85rem; font-weight: 600; transition: all 0.3s ease; border: 1px solid transparent; }
+        .nav-btn:hover { background: #e0e7ff; color: var(--primary); }
+        .nav-btn.active { background-color: var(--primary); color: white; box-shadow: 0 2px 5px rgba(79, 70, 229, 0.4); border-color: var(--primary); }
+        .controls-row { display: flex; align-items: center; gap: 15px; flex-wrap: wrap; }
+        .action-btns { margin-left: auto; display: flex; gap: 10px; }
+        .btn-action { padding: 6px 15px; border-radius: 6px; border: none; cursor: pointer; font-weight: bold; font-size: 0.9rem; }
+        .btn-editor { background: #334155; color: white; }
+        .btn-print { background: var(--primary); color: white; }
+        .btn-dl { background: #10b981; color: white; }
+
+        /* Editor */
+        .editor-panel { background: #fff; border: 2px solid var(--primary); border-radius: 12px; padding: 20px; margin-bottom: 30px; display: none; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1); }
+        .editor-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 15px; margin-bottom: 15px; }
+        .input-group label { display: block; font-size: 0.85rem; font-weight: bold; margin-bottom: 5px; color: #475569; }
+        .input-group input, .input-group select { width: 100%; padding: 8px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; font-family: inherit; }
+        .btn-save { background: #10b981; color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-weight:bold; }
+        
+        /* Smart Paste Area */
+        .smart-paste-box { background: #f0f9ff; padding: 10px; border-radius: 8px; border: 1px dashed #bae6fd; margin-bottom: 10px; }
+        .smart-paste-box h5 { margin: 0 0 5px 0; color: #0369a1; font-size: 0.9rem; }
+        .smart-paste-box textarea { width: 100%; height: 50px; font-size: 0.8rem; margin-bottom: 5px; border: 1px solid #bae6fd; border-radius: 4px; padding: 5px; box-sizing: border-box;}
+        .btn-parse { background: #0284c7; color: white; border: none; padding: 5px 12px; border-radius: 4px; cursor: pointer; font-size: 0.8rem; }
+
+        /* Brand & Platform */
+        .brand-section { background: white; border-radius: 16px; padding: 40px; margin-bottom: 60px; border-top: 8px solid var(--primary); scroll-margin-top: 160px; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.05); }
+        .brand-title { font-size: 2.5rem; font-weight: 900; margin: 0 0 30px 0; color: #1e293b; border-bottom: 2px solid #f1f5f9; padding-bottom: 15px; }
+        .platform-block { margin-bottom: 40px; padding: 20px; border-radius: 12px; border: 1px solid #e2e8f0; page-break-inside: avoid; }
+        .platform-header { display: flex; align-items: center; gap: 10px; margin-bottom: 15px; }
+        .plat-tag { padding: 4px 12px; border-radius: 6px; color: white; font-weight: bold; font-size: 0.9rem; }
+        .tag-fb { background: var(--fb); } .tag-ig { background: var(--ig); } .tag-web { background: var(--web); }
+
+        /* Month Layout */
+        .month-wrapper { margin-bottom: 30px; border-bottom: 1px dashed #e2e8f0; padding-bottom: 20px; page-break-inside: avoid; }
+        .month-header { display: flex; align-items: center; gap: 10px; margin-bottom: 15px; }
+        .month-label { font-size: 1.1rem; font-weight: 800; color: #334155; background: #f1f5f9; padding: 5px 15px; border-radius: 20px; }
+        .status-badge { font-size: 0.85rem; font-weight: bold; padding: 4px 10px; border-radius: 6px; }
+        .status-up { background: #ecfdf5; color: var(--up); border: 1px solid #a7f3d0; }
+        .status-down { background: #fef2f2; color: var(--down); border: 1px solid #fecaca; }
+        .status-neutral { background: #f3f4f6; color: #6b7280; border: 1px solid #e5e7eb; }
+
+        /* Metrics */
+        .metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 15px; margin-bottom: 20px; }
+        .metric-card { background: #ffffff; padding: 15px; border-radius: 12px; text-align: center; border: 1px solid #e2e8f0; box-shadow: 0 2px 4px rgba(0,0,0,0.02); }
+        .metric-card.highlight { border-color: var(--gold); background: #fffbeb; }
+        .metric-name { font-size: 0.85rem; color: #64748b; margin-bottom: 8px; }
+        .metric-value { font-size: 1.6rem; font-weight: 800; color: #0f172a; }
+
+        /* Top Content Cards */
+        .top-content-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 15px; margin-top: 10px; }
+        .top-card { 
+            border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; background: #fff;
+            transition: transform 0.2s; height: 100%;
+        }
+        .top-card:hover { transform: translateY(-3px); box-shadow: 0 5px 15px rgba(0,0,0,0.05); }
+        
+        /* 圖片容器 */
+        .top-card-img-container {
+            width: 100%; height: 80px; /* 降低高度，強調內容 */
+            position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center;
+            color: white; font-weight: 900; font-size: 1.2rem; text-transform: uppercase; letter-spacing: 1px;
+            cursor: pointer;
+        }
+        .top-card-img { 
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; 
+            object-fit: cover; object-position: top;
+        }
+        
+        /* 平台標準色卡背景 (無圖片時顯示) */
+        .bg-fb { background: linear-gradient(135deg, #1877F2 0%, #3b82f6 100%); }
+        .bg-ig { background: linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%); }
+        .bg-web { background: linear-gradient(135deg, #10b981 0%, #059669 100%); }
+
+        .top-card-body { padding: 12px; flex: 1; display: flex; flex-direction: column; }
+        .top-card-title { font-size: 0.9rem; font-weight: bold; margin-bottom: 8px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.4; min-height: 2.8em;}
+        .top-card-stats { font-size: 0.8rem; color: #64748b; margin-top: auto; padding-top: 8px; border-top: 1px solid #f1f5f9; }
+        .top-card-link { 
+            display: block; text-align: center; margin-top: 10px; padding: 6px; 
+            background: #f1f5f9; color: #475569; text-decoration: none; 
+            border-radius: 4px; font-size: 0.8rem; font-weight: bold; transition: 0.2s;
+        }
+        .top-card-link:hover { background: var(--primary); color: white; }
+
+        /* Chart & Table & AI */
+        .chart-wrapper { padding: 20px; border: 1px solid #f1f5f9; border-radius: 12px; background: #fff; margin-bottom: 30px; page-break-inside: avoid; }
+        .chart-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+        .chart-selector { 
+            appearance: none; background-color: #fff; border: 1px solid #cbd5e1; border-radius: 20px; padding: 6px 32px 6px 15px; font-size: 0.9rem; font-weight: 600; color: #334155; cursor: pointer;
+            background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
+            background-position: right 8px center; background-repeat: no-repeat; background-size: 1.25em 1.25em; transition: all 0.2s;
+        }
+        .chart-selector:hover { border-color: var(--primary); color: var(--primary); }
+        .chart-container { height: 250px; }
+        .comparison-table-wrapper { overflow-x: auto; margin-bottom: 30px; border: 1px solid #e2e8f0; border-radius: 8px; }
+        table.comp-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; text-align: center; }
+        table.comp-table th { background: #f1f5f9; padding: 10px; border-bottom: 2px solid #e2e8f0; white-space: nowrap; }
+        table.comp-table td { padding: 10px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+        .diff-val { font-size: 0.75rem; display: block; margin-top: 2px; font-weight: bold; }
+        .up { color: var(--up); } .down { color: var(--down); } .flat { color: var(--flat); }
+        
+        /* AI Box */
+        .ai-box { background: #ffffff; padding: 20px; border-radius: 12px; border: 1px solid #e2e8f0; border-left: 5px solid #8b5cf6; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05); }
+        textarea.editable-area { 
+            width: 100%; min-height: 120px; padding: 12px; border: 1px solid #f1f5f9; border-radius: 8px; background-color: #f8fafc; 
+            resize: vertical; outline: none; font-family: inherit; font-size: 0.95rem; line-height: 1.7; color: #334155; transition: all 0.2s;
+        }
+        textarea.editable-area:focus { background-color: #fff; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1); }
+        
+        .img-preview-box { width: 100%; min-height: 200px; background: #f1f5f9; border: 2px dashed #cbd5e1; display: flex; align-items: center; justify-content: center; border-radius: 8px; overflow: hidden; position: relative; cursor: zoom-in; transition: all 0.2s; }
+        .img-preview-box:hover { border-color: var(--primary); background: #eef2ff; }
+        .img-preview-box img { max-width: 100%; max-height: 300px; object-fit: contain; }
+        .upload-btn-overlay { position: absolute; bottom: 10px; right: 10px; background: rgba(0,0,0,0.6); color: white; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-size: 0.8rem; z-index: 2; }
+        
+        #lightbox { display: none; position: fixed; z-index: 9999; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.9); justify-content: center; align-items: center; }
+        #lightbox img { max-width: 90%; max-height: 90%; border-radius: 4px; }
+        #lightbox-close { position: absolute; top: 20px; right: 30px; color: white; font-size: 40px; cursor: pointer; }
+
+        @media print {
+            @page { size: A4; margin: 10mm; }
+            body { padding: 0; background: white; -webkit-print-color-adjust: exact; }
+            .sticky-header, .editor-panel, .upload-btn-overlay, #backToTop, #lightbox, .chart-selector, .smart-paste-box { display: none !important; }
+            .brand-section { break-inside: avoid; page-break-after: auto; border: none; border-top: 4px solid var(--primary); margin-bottom: 20px; padding: 10px 0; }
+            .platform-block { break-inside: avoid; border: 1px solid #ddd; padding: 10px; margin-bottom: 10px; }
+            .metrics-grid { gap: 8px; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); }
+            .metric-card { padding: 8px; border: 1px solid #ddd; box-shadow: none; }
+            .metric-value { font-size: 1.2rem; }
+            .chart-wrapper { padding: 5px; margin-bottom: 10px; border: none; }
+            .chart-container { height: 180px !important; }
+            .top-content-grid { gap: 10px; }
+            .top-card { border: 1px solid #eee; }
+            .top-card-img-container { height: 80px; }
+            .top-card-btn { display: none; }
+            .ai-box { padding: 10px; margin-top: 5px; border: 1px solid #ddd; border-left: 5px solid #8b5cf6; box-shadow: none; }
+            textarea.editable-area { min-height: auto; padding: 0; resize: none; border: none; background: transparent; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="sticky-header">
+    <div class="top-row">
+        <div style="font-weight:900; color:#4f46e5; margin-right:15px; font-size:1.2rem;">📊 全能系統</div>
+        <div class="nav-bar" id="navBar"></div>
+    </div>
+    <div class="controls-row">
+        <div style="font-size:0.9rem; font-weight:bold; color:#475569;">📅 報表區間：</div>
+        <input type="month" id="startMonth" onchange="renderReport()" style="padding:5px; border:1px solid #ccc; border-radius:4px;">
+        <span>至</span>
+        <input type="month" id="endMonth" onchange="renderReport()" style="padding:5px; border:1px solid #ccc; border-radius:4px;">
+        <div class="action-btns">
+            <button class="btn-action btn-editor" onclick="toggleEditor()">🛠️ 數據後台</button>
+            <button class="btn-action btn-print" onclick="window.print()">🖨️ 列印</button>
+            <button class="btn-action btn-dl" onclick="downloadUpdatedHTML()">📥 儲存檔案</button>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+    <div id="editorPanel" class="editor-panel">
+        <div style="border-bottom:1px solid #e2e8f0; padding-bottom:10px; margin-bottom:15px; font-weight:bold; display:flex; justify-content:space-between;">
+            <span>📝 數據輸入 (修改後請按「暫存」，最後務必「儲存檔案」)</span>
+            <span onclick="toggleEditor()" style="cursor:pointer; color:#ef4444;">✖ 關閉</span>
+        </div>
+        <div class="editor-row" style="background:#f1f5f9; padding:15px; border-radius:8px;">
+            <div class="input-group"><label>1. 月份</label><input type="month" id="editMonth" onchange="loadDataToEditor()"></div>
+            <div class="input-group"><label>2. 品牌</label>
+                <select id="editBrand" onchange="loadDataToEditor()">
+                    <option value="職人到府">職人到府</option><option value="享按SPA">享按SPA</option><option value="美業合夥人">美業合夥人</option>
+                    <option value="橙諾">橙諾</option><option value="格霖">格霖</option><option value="福人">福人</option><option value="愛麗諾">愛麗諾</option>
+                    <option value="跑照">跑照</option><option value="拚櫃櫃">拚櫃櫃</option><option value="盾牆">盾牆</option><option value="快頂">快頂</option><option value="福幣">福幣</option>
+                </select>
+            </div>
+            <div class="input-group"><label>3. 平台</label>
+                <select id="editPlatform" onchange="loadDataToEditor()">
+                    <option value="Facebook">Facebook</option>
+                    <option value="Instagram">Instagram</option>
+                    <option value="Website">官網 (Website)</option>
+                </select>
+            </div>
+        </div>
+        
+        <div id="dynamicInputs"></div>
+        
+        <h4 style="margin: 20px 0 10px 0; border-top:1px solid #eee; padding-top:15px;">🏆 熱門內容 (含圖片上傳)</h4>
+        <div class="smart-paste-box">
+            <h5>⚡ 快速貼上區 (從 Excel 複製一列：標題 | 數據 | 連結)</h5>
+            <textarea id="smartPasteArea" placeholder="貼上後點擊下方按鈕..."></textarea>
+            <button type="button" class="btn-parse" onclick="parseSmartPaste()">解析並填入</button>
+        </div>
+        <div id="topContentInputs"></div>
+
+        <div style="margin-top:20px; display:flex; gap:10px; justify-content:flex-end;">
+            <span id="saveMsg" style="color:green; display:none; align-self:center; font-weight:bold;">✅ 已寫入暫存！</span>
+            <button class="btn-save" onclick="saveDataInMemory()">💾 寫入暫存</button>
+        </div>
+    </div>
+
+    <div id="reportContent"></div>
+</div>
+
+<div id="lightbox" onclick="closeLightbox()"><span id="lightbox-close">&times;</span><img id="lightbox-img" src=""></div>
+<div id="backToTop" onclick="window.scrollTo(0,0)" style="position:fixed; bottom:30px; right:30px; width:50px; height:50px; background:var(--primary); color:white; border-radius:50%; display:flex; align-items:center; justify-content:center; cursor:pointer; box-shadow:0 4px 10px rgba(0,0,0,0.2); z-index:999; font-size:20px;">⬆</div>
+
+<script>
+    // =========================================================================
+    // 🔽 資料庫 🔽
+    // =========================================================================
+    /* DATA_START */
+    let db = {
+    "2025-10": {
+        "職人到府": {
+            "Facebook": { "metrics": { "追蹤人數": 83, "瀏覽次數": 67482, "觸及人數": 20561, "內容互動總數": 223, "連結點擊次數": 1209, "開始訊息數量": 286, "發文篇數": 4 }, "topContent": [ { "title": "技師app 接單流程", "val": "瀏覽 992", "link": "https://www.facebook.com/reel/1337227777847703/" }, { "title": "一分鐘，完成預約", "val": "瀏覽 802", "link": "https://www.facebook.com/reel/1290689389404770/" }, { "title": "職人到府，讓生活更簡單", "val": "瀏覽 731", "link": "https://www.facebook.com/permalink.php?story_fbid=pfbid0hrz2dEQvKJDBepFhoSrpL1cafckf1Cq4uWmKsjp3FKfGLHKmuqWtR5qp927Jm4qJl&id=61579758990426" } ] },
+            "Instagram": { "metrics": { "追蹤人數": 9, "瀏覽次數": 42380, "觸及人數": 9738, "內容互動總數": 68, "連結點擊次數": 371, "開始訊息數量": 49, "發文篇數": 6 }, "topContent": [ { "title": "職人到府，讓生活更簡單", "val": "瀏覽 206", "link": "https://www.instagram.com/p/DQYsVG8k6iH/" }, { "title": "技師app 接單流程", "val": "瀏覽 159", "link": "https://www.instagram.com/reel/DPS26FFE5vQ/" }, { "title": "一分鐘，完成預約", "val": "瀏覽 129", "link": "https://www.instagram.com/reel/DPQpBMsE4nm/" } ] },
+            "Website": { "metrics": { "總曝光次數": 187, "點擊數": 10 }, "topContent": [ { "title": "https://homespa.app/", "val": "9", "link": "https://homespa.app/" }, { "title": "progohome", "val": "1", "link": "https://homespa.app/progohome/" } ] }
+        },
+        "享按SPA": {
+            "Facebook": { "metrics": { "追蹤人數": 24, "瀏覽次數": 48195, "觸及人數": 15597, "內容互動總數": 173, "連結點擊次數": 1044, "開始訊息數量": 276, "發文篇數": 1 }, "topContent": [ { "title": "每天都說還好啦", "val": "瀏覽 204", "link": "https://www.facebook.com/permalink.php?story_fbid=pfbid0e3WJJDoyav7humfHKpspm2iYGr9F6afcgXQLV761aqfKQWFZKKnGetA7A2G9fBBQl&id=61578113146108" } ] },
+            "Instagram": { "metrics": { "追蹤人數": 9, "瀏覽次數": 5400, "觸及人數": 1006, "內容互動總數": 23, "連結點擊次數": 28, "開始訊息數量": 16, "發文篇數": 3 }, "topContent": [ { "title": "按摩師招生中", "val": "瀏覽 1658", "link": "" }, { "title": "到府服務能做嗎", "val": "瀏覽 1400", "link": "" }, { "title": "每天都說還好啦", "val": "瀏覽 757", "link": "https://www.instagram.com/p/DQYnMlOkas6/" } ] }
+        },
+        "美業合夥人": {
+            "Instagram": { "metrics": { "追蹤人數": 5, "瀏覽次數": 2422, "觸及人數": 781, "內容互動總數": 3, "連結點擊次數": 8, "開始訊息數量": 0, "發文篇數": 1 }, "topContent": [ { "title": "想兼職、變美、又能賺錢？", "val": "瀏覽 287", "link": "https://www.instagram.com/p/DQY09L4CeSQ/" } ] },
+            "Facebook": { "metrics": { "追蹤人數": 5, "瀏覽次數": 14569, "觸及人數": 8076, "內容互動總數": 23, "連結點擊次數": 256, "開始訊息數量": 31, "發文篇數": 0 }, "topContent": [] }
+        },
+        "橙諾": {
+            "Facebook": { "metrics": { "追蹤人數": 0, "瀏覽次數": 439, "觸及人數": 44, "內容互動總數": 0, "連結點擊次數": 0, "開始訊息數量": 0, "發文篇數": 0 }, "topContent": [] },
+            "Instagram": { "metrics": { "追蹤人數": 155, "瀏覽次數": 6107, "觸及人數": 281, "內容互動總數": 8, "連結點擊次數": 0, "開始訊息數量": 3, "發文篇數": 0 }, "topContent": [] },
+            "Website": { "metrics": { "總曝光次數": 38096, "點擊數": 858 }, "topContent": [ { "title": "5坪房間到底多大", "val": "274", "link": "https://chenohome.com/5%E5%9D%AA%E6%88%BF%E9%96%93%E5%88%B0%E5%BA%95%E5%A4%9A%E5%A4%A7%EF%BC%9F%E5%BF%AB%E9%80%9F%E6%8F%9B%E7%AE%97%E8%88%87%E4%BD%88%E7%BD%AE%E7%A7%98%E8%A8%A3/" }, { "title": "如何選擇高品質的長虹玻璃", "val": "60", "link": "https://chenohome.com/%E5%A6%82%E4%BD%95%E9%81%B8%E6%93%87%E9%AB%98%E5%93%81%E8%B3%AA%E7%9A%84%E9%95%B7%E8%99%B9%E7%8E%BB%E7%92%83/" }, { "title": "5坪房間多大", "val": "45", "link": "https://chenohome.com/5%E5%9D%AA%E6%88%BF%E9%96%93%E5%A4%9A%E5%A4%A7%EF%BC%9F%E7%B2%BE%E6%BA%96%E6%8F%9B%E7%AE%97%E8%88%87%E4%BD%88%E7%BD%AE%E6%94%BB%E7%95%A5/" }, { "title": "新成屋裝潢費用", "val": "39", "link": "https://chenohome.com/%E6%96%B0%E6%88%90%E5%B1%8B%E8%A3%9D%E6%BD%A2%E8%B2%BB%E7%94%A8ptt%E8%A7%A3%E6%9E%90%EF%BC%8C%E7%9C%81%E9%8C%A23%E5%A4%A7%E6%94%BB%E7%95%A5%E4%B8%80%E6%AC%A1%E6%8E%8C%E6%8F%A1/" }, { "title": "室內設計費用", "val": "36", "link": "https://chenohome.com/%E5%AE%A4%E5%85%A7%E8%A8%AD%E8%A8%88%E8%B2%BB%E7%94%A8ptt%E5%AE%8C%E6%95%B4%E6%8C%87%E5%8D%97%EF%BC%9A%E5%A6%82%E4%BD%95%E7%B2%BE%E6%89%93%E7%B4%B0%E7%AE%97%E6%82%A8%E7%9A%84%E9%A0%90%E7%AE%97/" } ] }
+        },
+        "格霖": {
+            "Facebook": { "metrics": { "追蹤人數": 2, "瀏覽次數": 906, "觸及人數": 136, "內容互動總數": 0, "連結點擊次數": 1, "開始訊息數量": 2, "發文篇數": 0 }, "topContent": [] },
+            "Instagram": { "metrics": { "追蹤人數": 205, "瀏覽次數": 9139, "觸及人數": 813, "內容互動總數": 27, "連結點擊次數": 0, "開始訊息數量": 5, "發文篇數": 2 }, "topContent": [ { "title": "系統櫃工廠自動化生產", "val": "瀏覽 818", "link": "https://www.instagram.com/reel/DQbjBdfDf_p/" }, { "title": "格霖工廠開箱", "val": "瀏覽 231", "link": "https://www.instagram.com/reel/DQWUnbbDR7j/" } ] },
+            "Website": { "metrics": { "總曝光次數": 57689, "點擊數": 1567 }, "topContent": [ { "title": "客製化系統櫃尺寸圖設計技巧", "val": "182", "link": "https://glorytech.tw/%E5%AE%A2%E8%A3%BD%E5%8C%96%E7%B3%BB%E7%B5%B1%E6%AB%83%E5%B0%BA%E5%AF%B8%E5%9C%96%E8%A8%AD%E8%A8%88%E6%8A%80%E5%B7%A7/" }, { "title": "環保又耐用的櫥櫃貼皮", "val": "178", "link": "https://glorytech.tw/%E7%92%B0%E4%BF%9D%E5%8F%88%E8%80%90%E7%94%A8%E7%9A%84%E6%AB%A5%E6%AB%83%E8%B2%BC%E7%9A%AE%EF%BC%8C%E6%89%93%E9%80%A0%E5%A4%A2%E6%83%B3%E5%AE%B6%E5%B1%85/" }, { "title": "glorytech.tw", "val": "108", "link": "https://glorytech.tw/" }, { "title": "最新客製化系統櫃報價", "val": "64", "link": "https://glorytech.tw/%E6%9C%80%E6%96%B0%E5%AE%A2%E8%A3%BD%E5%8C%96%E7%B3%BB%E7%B5%B1%E6%AB%83%E5%A0%B1%E5%83%B92025%E5%B0%88%E6%A5%AD%E5%BB%BA%E8%AD%B0%E8%88%87%E5%83%B9%E6%A0%BC%E5%8F%83%E8%80%83/" }, { "title": "桃園系統櫃工廠直營", "val": "64", "link": "https://glorytech.tw/%E6%A1%83%E5%9C%92%E7%B3%BB%E7%B5%B1%E6%AB%83%E5%B7%A5%E5%BB%A0%E7%9B%B4%E7%87%9F-%E5%B0%88%E6%A5%AD%E5%AE%A2%E8%A3%BD%E5%8C%96%E6%9C%8D%E5%8B%99/" } ] }
+        },
+        "福人": {
+            "Facebook": { "metrics": { "追蹤人數": 3, "瀏覽次數": 2363, "觸及人數": 128, "內容互動總數": 1, "連結點擊次數": 1, "開始訊息數量": 3, "發文篇數": 0 }, "topContent": [] },
+            "Instagram": { "metrics": { "追蹤人數": 2, "瀏覽次數": 5706, "觸及人數": 80, "內容互動總數": 5, "連結點擊次數": 0, "開始訊息數量": 0, "發文篇數": 0 }, "topContent": [] },
+            "Website": { "metrics": { "總曝光次數": 22600, "點擊數": 634 }, "topContent": [ { "title": "https://furenhome.com/", "val": "131", "link": "https://furenhome.com/" }, { "title": "如何處理電視櫃出線孔問題", "val": "65", "link": "https://furenhome.com/%E5%A6%82%E4%BD%95%E8%99%95%E7%90%86%E9%9B%BB%E8%A6%96%E6%AB%83%E5%87%BA%E7%B7%9A%E5%AD%94%E5%95%8F%E9%A1%8C/" }, { "title": "挑選衣櫃顏色的秘訣", "val": "59", "link": "https://furenhome.com/%E6%8C%91%E9%81%B8%E8%A1%A3%E6%AB%83%E9%A1%8F%E8%89%B2%E7%9A%84%E7%A7%98%E8%A8%A3%E8%AE%93%E6%82%A8%E7%9A%84%E5%AE%B6%E5%B1%85%E6%9B%B4%E5%87%BA%E8%89%B2/" }, { "title": "玻璃門系統櫃", "val": "28", "link": "https://furenhome.com/玻璃門系統櫃-客製化、環保、高品質的選擇/" }, { "title": "如何更換系統櫃把手", "val": "26", "link": "https://furenhome.com/如何更換系統櫃把手：專業技巧與安裝指南/" } ] }
+        },
+        "愛麗諾": {
+            "Website": { "metrics": { "總曝光次數": 5829, "點擊數": 82 }, "topContent": [ { "title": "桃園系統板材工廠", "val": "12", "link": "https://elinor.tw/桃園系統板材工廠，cp值最高的選擇/" }, { "title": "台灣頂尖「系統櫃品牌-ptt」", "val": "9", "link": "https://elinor.tw/台灣頂尖「系統櫃品牌-ptt」推薦-專業客製化居家解/" }, { "title": "系統櫃價格ptt", "val": "9", "link": "https://elinor.tw/系統櫃價格ptt-量身訂製的高品質選擇/" }, { "title": "elinor.tw", "val": "9", "link": "https://elinor.tw/" }, { "title": "桃園專業櫥櫃貼皮服務", "val": "8", "link": "https://elinor.tw/桃園專業櫥櫃貼皮服務-環保、品質兼顧/" } ] }
+        }
+    },
+    "2025-08": {
+        "職人到府": {
+            "Facebook": { "metrics": { "追蹤人數": 30, "瀏覽次數": 18042, "觸及人數": 8637, "內容互動總數": 39, "連結點擊次數": 297, "開始訊息數量": 58, "發文篇數": 11 }, "topContent": [ { "title": "為什麼選擇職人到府", "val": "瀏覽 316", "link": "https://www.facebook.com/permalink.php?story_fbid=pfbid02cSTY7ZWw28iD4fLVgHTNpAohT3rkqk4H4mSPeLUMjZAosC9j4XUbXutuPKuM7Tv7l&id=61579758990426" }, { "title": "剛剛才發生的事", "val": "瀏覽 312", "link": "https://www.facebook.com/permalink.php?story_fbid=pfbid0t6RznXeF5RZ7VsH5PWYDq6MwJLrPkAjsKip61uGwc4ZDjwbbiSWxxSxMd9iFds1Hl&id=61579758990426" }, { "title": "3 步驟 → 專業職人到你家", "val": "瀏覽 305", "link": "https://www.facebook.com/permalink.php?story_fbid=pfbid036QtD4PrnsuRyGRVP4QBNoy2NLwq3TfZAJTshqEg9mVHFd8y9HFxgSbQUVYkt2jyZl&id=61579758990426" } ] },
+            "Instagram": { "metrics": { "追蹤人數": 42, "瀏覽次數": 294, "觸及人數": 136, "內容互動總數": 3, "連結點擊次數": 0, "開始訊息數量": 0, "發文篇數": 16 }, "topContent": [ { "title": "留更多時間給自己", "val": "瀏覽 351", "link": "https://www.instagram.com/p/DN7LwzLjW4Q/" }, { "title": "看看大家怎麼說", "val": "瀏覽 344", "link": "https://www.instagram.com/p/DOAVVeRiEe6/" }, { "title": "為什麼選擇職人到府", "val": "瀏覽 344", "link": "https://www.instagram.com/p/DN9wlCZgiLN/" } ] },
+            "Website": { "metrics": { "總曝光次數": 777, "點擊數": 15 }, "topContent": [ { "title": "homespa.app", "val": "15", "link": "https://homespa.app/" } ] }
+        },
+        "享按SPA": {
+            "Facebook": { "metrics": { "追蹤人數": 22, "瀏覽次數": 82546, "觸及人數": 49129, "內容互動總數": 157, "連結點擊次數": 1388, "開始訊息數量": 156, "發文篇數": 9 }, "topContent": [ { "title": "放鬆，不只是休息", "val": "瀏覽 829", "link": "https://www.facebook.com/permalink.php?story_fbid=pfbid0p2sBWcKURbxDZ7thn96rWv6UHDHV51XTuS7WLPPdhQuJ6BPrbCt2AKDphHuCNNgrl&id=61578113146108" }, { "title": "想學一技之長？", "val": "瀏覽 671", "link": "https://www.facebook.com/permalink.php?story_fbid=pfbid02ShJ6fX88sHsWocJEC8D8z9Koj6stvS1Y44j6kBsx1P1UFuhpcm22rM3dbidpWPWsl&id=61578113146108" }, { "title": "能讓客人睡成這樣", "val": "瀏覽 668", "link": "https://www.facebook.com/permalink.php?story_fbid=pfbid0hJz7TrGxJdAjterJjmSyL6SNFtPdmMN3VK6SLA6wwxDR8hTUrt2S65X3V3xrHJAEl&id=61578113146108" } ] },
+            "Instagram": { "metrics": { "追蹤人數": 42, "瀏覽次數": 20786, "觸及人數": 8789, "內容互動總數": 193, "連結點擊次數": 291, "開始訊息數量": 28, "發文篇數": 7 }, "topContent": [ { "title": "90分鐘體驗價", "val": "瀏覽 1669", "link": "https://www.instagram.com/p/DNNIoOMS3EP/" }, { "title": "能讓客人睡成這樣", "val": "瀏覽 1419", "link": "https://www.instagram.com/p/DNW5QXIy9Uj/" }, { "title": "奇怪的照片", "val": "瀏覽 1411", "link": "https://www.instagram.com/p/DNh9HFdxciZ/" } ] }
+        },
+        "橙諾": {
+            "Facebook": { "metrics": { "追蹤人數": 6, "瀏覽次數": 834, "觸及人數": 130, "內容互動總數": 0, "連結點擊次數": 3, "開始訊息數量": 0, "發文篇數": 3 }, "topContent": [ { "title": "盤點2024超🔥", "val": "瀏覽 49", "link": "https://www.facebook.com/permalink.php?story_fbid=pfbid0VM4h86gySdoL3WAqm2dVrJdasESB3QvuWdzo8aJgFRFUn5TpDUcHwNGVQB5rmPfdl&id=61553954671728" }, { "title": "現代簡約風大秘訣", "val": "瀏覽 47", "link": "https://www.facebook.com/permalink.php?story_fbid=pfbid02KV2BxY8R45v3qgCxdnuy7Nn92Ecy7UxVGDMmcz3UZbkp9DvJzpkrktZXhCPezYmsl&id=61553954671728" }, { "title": "福人精板必收", "val": "瀏覽 42", "link": "https://www.facebook.com/permalink.php?story_fbid=pfbid02T7RyhYZRsueZQHbM69QaTK91DjirC96GmRdHPRbFpH2UFtGxawRjarDDqverg2Sol&id=61553954671728" } ] },
+            "Instagram": { "metrics": { "追蹤人數": 121, "瀏覽次數": 1781, "觸及人數": 269, "內容互動總數": 8, "連結點擊次數": 0, "開始訊息數量": 1, "發文篇數": 3 }, "topContent": [ { "title": "現代簡約風大秘訣", "val": "瀏覽 236", "link": "https://www.instagram.com/p/DM9VN6BTTTd/" }, { "title": "盤點2024超🔥", "val": "瀏覽 215", "link": "https://www.instagram.com/p/DNqoObGT7wu/" }, { "title": "福人精板必收", "val": "瀏覽 207", "link": "https://www.instagram.com/p/DNqnlkXzyNM/" } ] },
+            "Website": { "metrics": { "總曝光次數": 66500, "點擊數": 768 }, "topContent": [ { "title": "5坪房間到底多大", "val": "162", "link": "https://chenohome.com/5%E5%9D%AA%E6%88%BF%E9%96%93%E5%88%B0%E5%BA%95%E5%A4%9A%E5%A4%A7%EF%BC%9F%E5%BF%AB%E9%80%9F%E6%8F%9B%E7%AE%97%E8%88%87%E4%BD%88%E7%BD%AE%E7%A7%98%E8%A8%A3/" }, { "title": "如何選擇高品質的長虹玻璃", "val": "90", "link": "https://chenohome.com/%E5%A6%82%E4%BD%95%E9%81%B8%E6%93%87%E9%AB%98%E5%93%81%E8%B3%AA%E7%9A%84%E9%95%B7%E8%99%B9%E7%8E%BB%E7%92%83/" }, { "title": "5坪房間多大", "val": "93", "link": "https://chenohome.com/5%E5%9D%AA%E6%88%BF%E9%96%93%E5%A4%9A%E5%A4%A7%EF%BC%9F%E7%B2%BE%E6%BA%96%E6%8F%9B%E7%AE%97%E8%88%87%E4%BD%88%E7%BD%AE%E6%94%BB%E7%95%A5/" }, { "title": "室內設計費用", "val": "44", "link": "https://chenohome.com/%E5%AE%A4%E5%85%A7%E8%A8%AD%E8%A8%88%E8%B2%BB%E7%94%A8ptt%E5%AE%8C%E6%95%B4%E6%8C%87%E5%8D%97%EF%BC%9A%E5%A6%82%E4%BD%95%E7%B2%BE%E6%89%93%E7%B4%B0%E7%AE%97%E6%82%A8%E7%9A%84%E9%A0%90%E7%AE%97/" }, { "title": "chenohome.com", "val": "29", "link": "https://chenohome.com/" } ] }
+        },
+        "格霖": {
+            "Facebook": { "metrics": { "追蹤人數": 4, "瀏覽次數": 1819, "觸及人數": 344, "內容互動總數": 5, "連結點擊次數": 1, "開始訊息數量": 3, "發文篇數": 8 }, "topContent": [ { "title": "親自參與施工和流程的老闆", "val": "瀏覽 236", "link": "https://www.facebook.com/reel/4131419523773207/" }, { "title": "極簡質感風", "val": "瀏覽 229", "link": "https://www.facebook.com/permalink.php?story_fbid=pfbid01F6zCWumNFkh7CjDv59cGNemxiohZTLTUmbPvBSsXmNKuYeS3CwjXyCyai1tNivDl&id=61557157394799" }, { "title": "福人精板 全新高級訂製色卡", "val": "瀏覽 192", "link": "https://www.facebook.com/reel/2188743734939618/" } ] },
+            "Instagram": { "metrics": { "追蹤人數": 288, "瀏覽次數": 9070, "觸及人數": 809, "內容互動總數": 31, "連結點擊次數": 0, "開始訊息數量": 4, "發文篇數": 4 }, "topContent": [ { "title": "親自參與施工和流程的老闆", "val": "瀏覽 827", "link": "https://www.instagram.com/reel/DOnxGgRD4of/" }, { "title": "極簡質感風", "val": "瀏覽 583", "link": "https://www.instagram.com/p/DO5i3xUj7v1/" }, { "title": "摩登溫潤感", "val": "瀏覽 494", "link": "https://www.instagram.com/p/DO5h2PFjy5e/" } ] },
+            "Website": { "metrics": { "總曝光次數": 63166, "點擊數": 1666 }, "topContent": [ { "title": "環保又耐用的櫥櫃貼皮", "val": "256", "link": "https://glorytech.tw/%E7%92%B0%E4%BF%9D%E5%8F%88%E8%80%90%E7%94%A8%E7%9A%84%E6%AB%A5%E6%AB%83%E8%B2%BC%E7%9A%AE%EF%BC%8C%E6%89%93%E9%80%A0%E5%A4%A2%E6%83%B3%E5%AE%B6%E5%B1%85/" }, { "title": "glorytech.tw", "val": "121", "link": "https://glorytech.tw/" }, { "title": "客製化系統櫃尺寸圖", "val": "139", "link": "https://glorytech.tw/%E5%AE%A2%E8%A3%BD%E5%8C%96%E7%B3%BB%E7%B5%B1%E6%AB%83%E5%B0%BA%E5%AF%B8%E5%9C%96%E8%A8%AD%E8%A8%88%E6%8A%80%E5%B7%A7/" }, { "title": "系統櫃拆除費用", "val": "73", "link": "https://glorytech.tw/%E7%B3%BB%E7%B5%B1%E6%AB%83%E6%8B%86%E9%99%A4%E8%B2%BB%E7%94%A8ptt%E8%A7%A3%E6%9E%90%EF%BC%9A%E8%87%BA%E7%81%A3%E6%8B%86%E6%AB%83%E9%A0%90%E7%AE%974%E5%A4%A7%E6%94%BB%E7%95%A5/" }, { "title": "客製化系統櫃推薦", "val": "63", "link": "https://glorytech.tw/%E5%AE%A2%E8%A3%BD%E5%8C%96%E7%B3%BB%E7%B5%B1%E6%AB%83%E6%8E%A8%E8%96%A6-ptt-%E6%8C%87%E5%8D%97-%E5%93%81%E8%B3%AA%E7%92%B0%E4%BF%9D%E9%A6%96%E9%81%B8/" } ] }
+        },
+        "福人": {
+            "Facebook": { "metrics": { "追蹤人數": 3, "瀏覽次數": 2363, "觸及人數": 128, "內容互動總數": 1, "連結點擊次數": 1, "開始訊息數量": 3, "發文篇數": 0 }, "topContent": [ { "title": "4 款超好看餐邊櫃", "val": "瀏覽 312", "link": "https://www.facebook.com/permalink.php?story_fbid=pfbid02zZEs6rzbotGn5hkA79RMnb8Jp9H6ZAfGUR8wwbHGLqwmo8fGJdZdGmWLd6dcFYR9l&id=61553637073712" }, { "title": "轉角餐邊櫃", "val": "瀏覽 304", "link": "https://www.facebook.com/permalink.php?story_fbid=pfbid07mqwmNLAxLxfLaDMGShsvHWTvbgza5WvnwXZBBR3rjx6xEwhzdxxPKK8onC4925Tl&id=61553637073712" }, { "title": "盤點2024超🔥", "val": "瀏覽 299", "link": "https://www.facebook.com/permalink.php?story_fbid=pfbid0QZftEZJXE6W6rfgpW4zFiXihMwkPkytc6Afm2PfrzyF1ewi8neWAAuESusCJVRvsl&id=61553637073712" } ] },
+            "Instagram": { "metrics": { "追蹤人數": 2, "瀏覽次數": 5706, "觸及人數": 80, "內容互動總數": 5, "連結點擊次數": 0, "開始訊息數量": 0, "發文篇數": 0 }, "topContent": [] },
+            "Website": { "metrics": { "總曝光次數": 22600, "點擊數": 634 }, "topContent": [ { "title": "furenhome.com", "val": "108", "link": "https://furenhome.com/" }, { "title": "如何處理電視櫃出線孔", "val": "80", "link": "https://furenhome.com/如何處理電視櫃出線孔問題/" }, { "title": "挑選衣櫃顏色的秘訣", "val": "59", "link": "https://furenhome.com/挑選衣櫃顏色的秘訣讓您的家居更出色/" }, { "title": "7個巧妙臥室書桌", "val": "47", "link": "https://furenhome.com/7個巧妙臥室書桌設計技巧讓空間倍增/" }, { "title": "客製化系統櫃板材", "val": "40", "link": "https://furenhome.com/客製化系統櫃板材等級選購攻略/" } ] }
+        },
+        "愛麗諾": {
+            "Website": { "metrics": { "總曝光次數": 5829, "點擊數": 82 }, "topContent": [ { "title": "桃園系統板材工廠", "val": "9", "link": "https://elinor.tw/桃園系統板材工廠，cp值最高的選擇/" }, { "title": "台灣頂尖「系統櫃品牌-ptt」", "val": "9", "link": "https://elinor.tw/台灣頂尖「系統櫃品牌-ptt」推薦-專業客製化居家解/" }, { "title": "系統櫃價格ptt", "val": "9", "link": "https://elinor.tw/系統櫃價格ptt-量身訂製的高品質選擇/" }, { "title": "elinor.tw", "val": "9", "link": "https://elinor.tw/" }, { "title": "桃園專業櫥櫃貼皮服務", "val": "8", "link": "https://elinor.tw/桃園專業櫥櫃貼皮服務-環保、品質兼顧/" } ] }
+        }
+    },
+    "2025-09": {
+        "職人到府": {
+            "Facebook": { "metrics": { "追蹤人數": 18, "瀏覽次數": 31517, "觸及人數": 14533, "內容互動總數": 45, "連結點擊次數": 312, "開始訊息數量": 69, "發文篇數": 23 }, "topContent": [ { "title": "美業技師專屬福利", "val": "瀏覽 1250", "link": "https://www.facebook.com/permalink.php?story_fbid=pfbid02phdkwLMJZamWoey3CL373r2iEvTK3SHtp4c8pKMhFjRokaajHqtsv9nacsLXFVvel&id=61579758990426" }, { "title": "今天，廚師到你家！", "val": "瀏覽 1145", "link": "https://www.facebook.com/permalink.php?story_fbid=pfbid0zBHn4aqAUmcW5RhYtmRyA26TfrJDS9pwapjZmzCiuYcYKR8g2xrHZsy1hMYcEciNl&id=61579758990426" }, { "title": "小問題別拖", "val": "瀏覽 833", "link": "https://www.facebook.com/permalink.php?story_fbid=pfbid0258wzwBARy2kUcppxqNpjA1oR323biHcZiY93LeUhwgAgnHw34FboeLwmEtuV4rakl&id=61579758990426" } ] },
+            "Instagram": { "metrics": { "追蹤人數": 34, "瀏覽次數": 22899, "觸及人數": 5500, "內容互動總數": 13, "連結點擊次數": 145, "開始訊息數量": 4, "發文篇數": 19 }, "topContent": [ { "title": "小問題別拖", "val": "瀏覽 1336", "link": "https://www.instagram.com/p/DO2MVlWAAXA/" }, { "title": "家人的健康", "val": "瀏覽 1259", "link": "https://www.instagram.com/p/DOxCpIBEaVL/" }, { "title": "美業技師專屬福利", "val": "瀏覽 1248", "link": "https://www.instagram.com/p/DO8VVykjt9L/" } ] },
+            "Website": { "metrics": { "總曝光次數": 522, "點擊數": 6 }, "topContent": [ { "title": "homespa.app", "val": "6", "link": "https://homespa.app/" } ] }
+        },
+        "享按SPA": {
+            "Instagram": { "metrics": { "追蹤人數": 34, "瀏覽次數": 19860, "觸及人數": 6365, "內容互動總數": 86, "連結點擊次數": 16, "開始訊息數量": 17, "發文篇數": 11 }, "topContent": [ { "title": "剛起步的人想找到", "val": "瀏覽 1094", "link": "https://www.instagram.com/p/DOaShkxDufl/" }, { "title": "睡飽卻沒回電", "val": "瀏覽 954", "link": "https://www.instagram.com/p/DOdKee9j0ig/" }, { "title": "享按SPA 說明會大成功", "val": "瀏覽 930", "link": "https://www.instagram.com/p/DOng4LpDxu8/" } ] },
+            "Facebook": { "metrics": { "追蹤人數": 30, "瀏覽次數": 86224, "觸及人數": 51865, "內容互動總數": 242, "連結點擊次數": 1302, "開始訊息數量": 190, "發文篇數": 11 }, "topContent": [ { "title": "三日按摩培訓課程", "val": "瀏覽 595", "link": "https://www.facebook.com/permalink.php?story_fbid=pfbid0vSqRLtwrT3zLA8M2iNk9xngu7pHPvz1qezBi5Mw9ANMftEvGA7WQhAwJGJkK345Hl&id=61578113146108" }, { "title": "一場專業的按摩", "val": "瀏覽 485", "link": "https://www.facebook.com/permalink.php?story_fbid=pfbid0re81G4zENrifagppYcowGETeV1JQkPxvp4PoAVBjpVpPpkGGDQAYvk4upMvZCaLXl&id=61578113146108" }, { "title": "睡飽卻沒回電", "val": "瀏覽 467", "link": "https://www.facebook.com/permalink.php?story_fbid=pfbid02NqCM9eQbrZYMH2qsymopre1TZiYfSn4PC8Gi8BFeBVTMKWEEkD83B3iYBGPc9NxEl&id=61578113146108" } ] }
+        },
+        "美業合夥人": {
+            "Facebook": { "metrics": { "追蹤人數": 0, "瀏覽次數": 3, "觸及人數": 2, "內容互動總數": 9, "連結點擊次數": 0, "開始訊息數量": 0, "發文篇數": 15 }, "topContent": [ { "title": "最超值的課程投資", "val": "瀏覽 228", "link": "https://www.facebook.com/permalink.php?story_fbid=pfbid0AR4oqiDyTLutuN4JCHbUfDVKfEqLYqxD74jvcFY2MGfi7n2xRdWcCbmARGJwc1GBl&id=61579851134949" }, { "title": "課程價值超過 80,000 元", "val": "瀏覽 200", "link": "https://www.facebook.com/permalink.php?story_fbid=pfbid06cnjHhHT6TYAMs1Pe5SsUGJWeWmo624AUK96QTsM2uXsHFVG6R2EbVXWpkBoP1Ekl&id=61579851134949" }, { "title": "醫美諮詢 know-how", "val": "瀏覽 175", "link": "https://www.facebook.com/permalink.php?story_fbid=pfbid02HwgppkkmeVJ7tXaPXGHKCSFfWz2tXgGjeSPryKt9KWo42GcLaM93kVQpLEe1cYsql&id=61579851134949" } ] },
+            "Instagram": { "metrics": { "追蹤人數": 2, "瀏覽次數": 442, "觸及人數": 28, "內容互動總數": 10, "連結點擊次數": 0, "開始訊息數量": 0, "發文篇數": 14 }, "topContent": [ { "title": "醫美諮詢 know-how", "val": "瀏覽 434", "link": "https://www.instagram.com/p/DOud66pCffd/" }, { "title": "最超值的課程投資", "val": "瀏覽 418", "link": "https://www.instagram.com/p/DO2MU46Ad5i/" }, { "title": "課程價值超過 80,000 元", "val": "瀏覽 418", "link": "https://www.instagram.com/p/DOzniBijV7u/" } ] }
+        },
+        "橙諾": {
+            "Facebook": { "metrics": { "追蹤人數": 2, "瀏覽次數": 1848, "觸及人數": 1145, "內容互動總數": 0, "連結點擊次數": 54, "開始訊息數量": 5, "發文篇數": 18 }, "topContent": [ { "title": "這套案例真的太驚艷", "val": "瀏覽 69", "link": "https://www.facebook.com/permalink.php?story_fbid=pfbid02Gx7yaWG7dGvV93XD18jPM7dcsn4Ha4V9F3agcrXADjkGmUiDu3YYgmJBd7Sonwcl&id=61553954671728" }, { "title": "全屋定制現代攻略", "val": "瀏覽 64", "link": "https://www.facebook.com/permalink.php?story_fbid=pfbid02kufyTiZn8TD5jPUgTJGWpJ9mjwv56URsMWYCL9L48qnycV5cKNSwa6v59BZFfMKl&id=61553954671728" }, { "title": "全屋定制高級極簡風", "val": "瀏覽 63", "link": "https://www.facebook.com/permalink.php?story_fbid=pfbid0cNrZx6WXpGD3LRDqgAFSZzk5M5DbG4hjpVEr6HdVvCpYq5KmC7DgdyB9kBDPhKh2l&id=61553954671728" } ] },
+            "Instagram": { "metrics": { "追蹤人數": 195, "瀏覽次數": 7655, "觸及人數": 695, "內容互動總數": 8, "連結點擊次數": 0, "開始訊息數量": 0, "發文篇數": 18 }, "topContent": [ { "title": "全屋定制 · 正品福人板", "val": "瀏覽 405", "link": "https://www.instagram.com/p/DPNQlJbE44O/" }, { "title": "全屋定制現代攻略", "val": "瀏覽 303", "link": "https://www.instagram.com/p/DPNPj-UE5Qy/" }, { "title": "全屋定制白月光", "val": "瀏覽 237", "link": "https://www.instagram.com/p/DO5mxYZjyXt/" } ] },
+            "Website": { "metrics": { "總曝光次數": 49112, "點擊數": 902 }, "topContent": [ { "title": "5坪房間到底多大", "val": "260", "link": "https://chenohome.com/5%E5%9D%AA%E6%88%BF%E9%96%93%E5%88%B0%E5%BA%95%E5%A4%9A%E5%A4%A7%EF%BC%9F%E5%BF%AB%E9%80%9F%E6%8F%9B%E7%AE%97%E8%88%87%E4%BD%88%E7%BD%AE%E7%A7%98%E8%A8%A3/" }, { "title": "如何選擇高品質的長虹玻璃", "val": "90", "link": "https://chenohome.com/%E5%A6%82%E4%BD%95%E9%81%B8%E6%93%87%E9%AB%98%E5%93%81%E8%B3%AA%E7%9A%84%E9%95%B7%E8%99%B9%E7%8E%BB%E7%92%83/" }, { "title": "5坪房間多大", "val": "93", "link": "https://chenohome.com/5%E5%9D%AA%E6%88%BF%E9%96%93%E5%A4%9A%E5%A4%A7%EF%BC%9F%E7%B2%BE%E6%BA%96%E6%8F%9B%E7%AE%97%E8%88%87%E4%BD%88%E7%BD%AE%E6%94%BB%E7%95%A5/" }, { "title": "室內設計費用", "val": "32", "link": "https://chenohome.com/%E5%AE%A4%E5%85%A7%E8%A8%AD%E8%A8%88%E8%B2%BB%E7%94%A8ptt%E5%AE%8C%E6%95%B4%E6%8C%87%E5%8D%97%EF%BC%9A%E5%A6%82%E4%BD%95%E7%B2%BE%E6%89%93%E7%B4%B0%E7%AE%97%E6%82%A8%E7%9A%84%E9%A0%90%E7%AE%97/" }, { "title": "5坪房間裝潢費用", "val": "28", "link": "https://chenohome.com/5%E5%9D%AA%E6%88%BF%E9%96%93%E8%A3%9D%E6%BD%A2%E8%B2%BB%E7%94%A8%E7%9A%84%E5%AE%A4%E5%85%A7%E8%A8%AD%E8%A8%88%E8%88%87%E9%A0%90%E7%AE%97%E5%88%86%E6%9E%90/" } ] }
+        },
+        "格霖": {
+            "Facebook": { "metrics": { "追蹤人數": 4, "瀏覽次數": 1819, "觸及人數": 344, "內容互動總數": 5, "連結點擊次數": 1, "開始訊息數量": 3, "發文篇數": 8 }, "topContent": [ { "title": "親自參與施工和流程的老闆", "val": "瀏覽 236", "link": "https://www.facebook.com/reel/4131419523773207/" }, { "title": "極簡質感風", "val": "瀏覽 229", "link": "https://www.facebook.com/permalink.php?story_fbid=pfbid01F6zCWumNFkh7CjDv59cGNemxiohZTLTUmbPvBSsXmNKuYeS3CwjXyCyai1tNivDl&id=61557157394799" }, { "title": "福人精板 全新高級訂製色卡", "val": "瀏覽 192", "link": "https://www.facebook.com/reel/2188743734939618/" } ] },
+            "Instagram": { "metrics": { "追蹤人數": 288, "瀏覽次數": 9070, "觸及人數": 809, "內容互動總數": 31, "連結點擊次數": 0, "開始訊息數量": 4, "發文篇數": 4 }, "topContent": [ { "title": "親自參與施工和流程的老闆", "val": "瀏覽 827", "link": "https://www.instagram.com/reel/DOnxGgRD4of/" }, { "title": "極簡質感風", "val": "瀏覽 583", "link": "https://www.instagram.com/p/DO5i3xUj7v1/" }, { "title": "摩登溫潤感", "val": "瀏覽 494", "link": "https://www.instagram.com/p/DO5h2PFjy5e/" } ] },
+            "Website": { "metrics": { "總曝光次數": 63166, "點擊數": 1666 }, "topContent": [ { "title": "環保又耐用的櫥櫃貼皮", "val": "256", "link": "https://glorytech.tw/%E7%92%B0%E4%BF%9D%E5%8F%88%E8%80%90%E7%94%A8%E7%9A%84%E6%AB%A5%E6%AB%83%E8%B2%BC%E7%9A%AE%EF%BC%8C%E6%89%93%E9%80%A0%E5%A4%A2%E6%83%B3%E5%AE%B6%E5%B1%85/" }, { "title": "glorytech.tw", "val": "121", "link": "https://glorytech.tw/" }, { "title": "客製化系統櫃尺寸圖", "val": "139", "link": "https://glorytech.tw/%E5%AE%A2%E8%A3%BD%E5%8C%96%E7%B3%BB%E7%B5%B1%E6%AB%83%E5%B0%BA%E5%AF%B8%E5%9C%96%E8%A8%AD%E8%A8%88%E6%8A%80%E5%B7%A7/" }, { "title": "系統櫃拆除費用", "val": "73", "link": "https://glorytech.tw/%E7%B3%BB%E7%B5%B1%E6%AB%83%E6%8B%86%E9%99%A4%E8%B2%BB%E7%94%A8ptt%E8%A7%A3%E6%9E%90%EF%BC%9A%E8%87%BA%E7%81%A3%E6%8B%86%E6%AB%83%E9%A0%90%E7%AE%974%E5%A4%A7%E6%94%BB%E7%95%A5/" }, { "title": "客製化系統櫃推薦", "val": "63", "link": "https://glorytech.tw/%E5%AE%A2%E8%A3%BD%E5%8C%96%E7%B3%BB%E7%B5%B1%E6%AB%83%E6%8E%A8%E8%96%A6-ptt-%E6%8C%87%E5%8D%97-%E5%93%81%E8%B3%AA%E7%92%B0%E4%BF%9D%E9%A6%96%E9%81%B8/" } ] }
+        },
+        "福人": {
+            "Facebook": { "metrics": { "追蹤人數": 1, "瀏覽次數": 4496, "觸及人數": 255, "內容互動總數": 4, "連結點擊次數": 2, "開始訊息數量": 0, "發文篇數": 1 }, "topContent": [ { "title": "福人精板 全新高級訂製色卡", "val": "瀏覽 275", "link": "https://www.facebook.com/watch/?v=782851814327354" } ] },
+            "Instagram": { "metrics": { "追蹤人數": 5, "瀏覽次數": 6394, "觸及人數": 73, "內容互動總數": 7, "連結點擊次數": 0, "開始訊息數量": 0, "發文篇數": 0 }, "topContent": [] },
+            "Website": { "metrics": { "總曝光次數": 23486, "點擊數": 571 }, "topContent": [ { "title": "furenhome.com", "val": "77", "link": "https://furenhome.com/" }, { "title": "如何處理電視櫃出線孔", "val": "72", "link": "https://furenhome.com/如何處理電視櫃出線孔問題/" }, { "title": "挑選衣櫃顏色的秘訣", "val": "60", "link": "https://furenhome.com/挑選衣櫃顏色的秘訣讓您的家居更出色/" }, { "title": "客製化系統櫃板材", "val": "34", "link": "https://furenhome.com/客製化系統櫃板材等級選購攻略/" }, { "title": "7個巧妙臥室書桌", "val": "32", "link": "https://furenhome.com/7個巧妙臥室書桌設計技巧讓空間倍增/" } ] }
+        },
+        "愛麗諾": {
+            "Website": { "metrics": { "總曝光次數": 6757, "點擊數": 62 }, "topContent": [ { "title": "桃園系統板材工廠", "val": "9", "link": "https://elinor.tw/桃園系統板材工廠，cp值最高的選擇/" }, { "title": "系統櫃價格ptt", "val": "7", "link": "https://elinor.tw/系統櫃價格ptt-量身訂製的高品質選擇/" }, { "title": "台灣頂尖「系統櫃品牌-ptt」", "val": "7", "link": "https://elinor.tw/台灣頂尖「系統櫃品牌-ptt」推薦-專業客製化居家解/" }, { "title": "elinor.tw", "val": "7", "link": "https://elinor.tw/" }, { "title": "桃園專業櫥櫃貼皮服務", "val": "4", "link": "https://elinor.tw/桃園專業櫥櫃貼皮服務-環保、品質兼顧/" } ] }
+        }
+    }
+};
+    /* DATA_END */
+
+    const brandNames = ["職人到府", "享按SPA", "美業合夥人", "橙諾", "格霖", "福人", "愛麗諾", "跑照", "拚櫃櫃", "盾牆", "快頂", "福幣"];
+    const platforms = ["Facebook", "Instagram", "Website"];
+
+    const config = {
+        "Facebook": { 
+            metrics: ["追蹤人數", "瀏覽次數", "觸及人數", "內容互動總數", "連結點擊次數", "開始訊息數量", "發文篇數"], 
+            topCount: 3, 
+            color: "tag-fb" 
+        },
+        "Instagram": { 
+            metrics: ["追蹤人數", "瀏覽次數", "觸及人數", "內容互動總數", "連結點擊次數", "開始訊息數量", "發文篇數"], 
+            topCount: 3, 
+            color: "tag-ig" 
+        },
+        "Website": { 
+            metrics: ["總曝光次數", "點擊數"], 
+            topCount: 5, 
+            color: "tag-web",
+            hasImage: true 
+        }
+    };
+
+    // Default Date
+    document.getElementById('editMonth').value = "2025-11"; 
+    document.getElementById('endMonth').value = "2025-10"; 
+    document.getElementById('startMonth').value = "2025-08"; 
+
+    initEditorUI();
+    renderReport();
+    initScrollSpy();
+
+    // ==========================================
+    // Scroll Spy Logic
+    // ==========================================
+    function initScrollSpy() {
+        const sections = document.querySelectorAll('.brand-section');
+        const navLinks = document.querySelectorAll('.nav-btn');
+
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    const id = entry.target.getAttribute('id');
+                    navLinks.forEach(link => {
+                        link.classList.remove('active');
+                        if (link.getAttribute('href') === `#${id}`) {
+                            link.classList.add('active');
+                            link.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+                        }
+                    });
+                }
+            });
+        }, { rootMargin: '-140px 0px -70% 0px' });
+
+        sections.forEach(section => observer.observe(section));
+    }
+
+    // ==========================================
+    // Editor
+    // ==========================================
+    function toggleEditor() {
+        const p = document.getElementById('editorPanel');
+        p.style.display = p.style.display === 'none' ? 'block' : 'none';
+        if(p.style.display === 'block') loadDataToEditor();
+    }
+
+    function initEditorUI() { loadDataToEditor(); }
+
+    function loadDataToEditor() {
+        const month = document.getElementById('editMonth').value;
+        const brand = document.getElementById('editBrand').value;
+        const plat = document.getElementById('editPlatform').value;
+        const container = document.getElementById('dynamicInputs');
+        const topContainer = document.getElementById('topContentInputs');
+        container.innerHTML = '';
+        topContainer.innerHTML = '';
+
+        let data = { metrics: {}, topContent: [] };
+        if(db[month] && db[month][brand] && db[month][brand][plat]) {
+            data = db[month][brand][plat];
+        }
+
+        let html = `<h4>📊 ${plat} 數據</h4><div class="editor-row">`;
+        config[plat].metrics.forEach(key => {
+            const val = data.metrics[key] || 0;
+            html += `<div class="input-group"><label>${key}</label><input type="number" id="in_${key}" value="${val}"></div>`;
+        });
+        html += `</div>`;
+        container.innerHTML = html;
+
+        // Smart Paste
+        let pasteHtml = `
+            <div class="smart-paste-box">
+                <h5>⚡ 快速貼上區 (從 Excel 複製一列：標題 | 數據 | 連結)</h5>
+                <textarea id="smartPasteArea" placeholder="貼上後點擊下方按鈕..."></textarea>
+                <button type="button" class="btn-parse" onclick="parseSmartPaste(${config[plat].topCount})">解析並填入熱門內容</button>
+            </div>`;
+        topContainer.innerHTML = pasteHtml;
+
+        const count = config[plat].topCount;
+        for(let i=0; i<count; i++) {
+            const item = data.topContent[i] || { title: "", val: "", link: "", img: "" };
+            let imgPreview = item.img ? `<img src="${item.img}" style="height:40px; width:40px; object-fit:cover; border-radius:4px;">` : '';
+            
+            let rowHtml = `
+                <div style="display:flex; flex-direction:column; gap:5px; margin-bottom:10px; border:1px solid #eee; padding:10px; border-radius:6px; background:#fff;">
+                    <div style="display:flex; justify-content:space-between;">
+                        <div style="font-weight:bold; font-size:0.8rem; color:#666;">#${i+1}</div>
+                        ${imgPreview}
+                    </div>
+                    <div style="display:flex; gap:10px;">
+                        <input type="text" id="top_title_${i}" placeholder="標題" value="${item.title}" style="flex:2">
+                        <input type="text" id="top_val_${i}" placeholder="數據" value="${item.val}" style="flex:1">
+                    </div>
+                    <div style="display:flex; gap:10px;">
+                        <input type="text" id="top_link_${i}" placeholder="連結 URL" value="${item.link || ''}" style="flex:2">
+                        <input type="file" id="top_img_${i}" accept="image/*" style="flex:1; font-size:0.8rem;">
+                    </div>
+                    <input type="hidden" id="top_img_cache_${i}" value="${item.img || ''}">
+                </div>`;
+            topContainer.innerHTML += rowHtml;
+        }
+        
+        document.getElementById('saveMsg').style.display = 'none';
+    }
+
+    function parseSmartPaste(count) {
+        const text = document.getElementById('smartPasteArea').value;
+        if(!text) return;
+        const rows = text.split(/\n/);
+        
+        rows.forEach((row, i) => {
+            if(i >= count) return;
+            const cols = row.split(/\t/); 
+            if(cols.length >= 1) document.getElementById(`top_title_${i}`).value = cols[0].trim();
+            if(cols.length >= 2) document.getElementById(`top_val_${i}`).value = cols[1].trim();
+            if(cols.length >= 3) document.getElementById(`top_link_${i}`).value = cols[2].trim();
+        });
+    }
+
+    function saveDataInMemory() {
+        const month = document.getElementById('editMonth').value;
+        const brand = document.getElementById('editBrand').value;
+        const plat = document.getElementById('editPlatform').value;
+        if(!month) { alert("請選擇月份"); return; }
+        ensureDbPath(month, brand, plat);
+        
+        let newMetrics = {};
+        config[plat].metrics.forEach(key => {
+            newMetrics[key] = parseInt(document.getElementById(`in_${key}`).value) || 0;
+        });
+
+        let newTop = [];
+        const promises = [];
+
+        for(let i=0; i<config[plat].topCount; i++) {
+            const title = document.getElementById(`top_title_${i}`).value;
+            const val = document.getElementById(`top_val_${i}`).value;
+            const link = document.getElementById(`top_link_${i}`).value;
+            const fileInput = document.getElementById(`top_img_${i}`);
+            const cachedImg = document.getElementById(`top_img_cache_${i}`).value;
+
+            const p = new Promise((resolve) => {
+                if (fileInput.files && fileInput.files[0]) {
+                    const reader = new FileReader();
+                    reader.onload = function(e) {
+                        resolve({ title, val, link, img: e.target.result });
+                    };
+                    reader.readAsDataURL(fileInput.files[0]);
+                } else {
+                    resolve({ title, val, link, img: cachedImg });
+                }
+            });
+            promises.push(p);
+        }
+
+        Promise.all(promises).then(results => {
+            const cleanTop = results.filter(r => r.title !== "");
+
+            const existingData = db[month][brand][plat];
+            db[month][brand][plat] = { 
+                metrics: newMetrics, 
+                topContent: cleanTop,
+                aiAnalysis: existingData.aiAnalysis || "",
+                trendImage: existingData.trendImage || ""
+            };
+
+            document.getElementById('saveMsg').style.display = 'inline';
+            setTimeout(() => document.getElementById('saveMsg').style.display = 'none', 1500);
+            renderReport();
+        });
+    }
+
+    function saveAiToMemory(textarea, brand, plat) {
+        const end = document.getElementById('endMonth').value;
+        ensureDbPath(end, brand, plat);
+        db[end][brand][plat].aiAnalysis = textarea.value;
+    }
+
+    function saveImageToMemory(input, brand, plat, month, imgId) {
+        if (input.files && input.files[0]) {
+            var reader = new FileReader();
+            reader.onload = function(e) {
+                document.getElementById(imgId).src = e.target.result;
+                ensureDbPath(month, brand, plat);
+                db[month][brand][plat].trendImage = e.target.result;
+            }
+            reader.readAsDataURL(input.files[0]);
+        }
+    }
+
+    function ensureDbPath(month, brand, plat) {
+        if(!db[month]) db[month] = {};
+        if(!db[month][brand]) db[month][brand] = {};
+        if(!db[month][brand][plat]) db[month][brand][plat] = { metrics:{}, topContent:[], aiAnalysis: "", trendImage: "" };
+    }
+
+    function downloadUpdatedHTML() {
+        let htmlContent = document.documentElement.outerHTML;
+        const jsonString = JSON.stringify(db, null, 4);
+        const pattern = /\/\* DATA_START \*\/[\s\S]*?\/\* DATA_END \*\//;
+        htmlContent = htmlContent.replace(pattern, `/* DATA_START */\n    let db = ${jsonString};\n    /* DATA_END */`);
+        const blob = new Blob([htmlContent], { type: 'text/html' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `全通路報表_v${new Date().toISOString().slice(0,10)}.html`;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        alert("🎉 檔案已下載！");
+    }
+
+    // ==========================================
+    // Render Report
+    // ==========================================
+    function renderReport() {
+        const start = document.getElementById('startMonth').value;
+        const end = document.getElementById('endMonth').value;
+        const container = document.getElementById('reportContent');
+        const navBar = document.getElementById('navBar');
+        
+        container.innerHTML = '';
+        navBar.innerHTML = '<div style="font-weight:900; color:#4f46e5; margin-right:10px;">📊 導覽</div>';
+
+        const monthsInRange = getMonthsInRange(start, end);
+        if(monthsInRange.length === 0) return; 
+        const monthsAsc = monthsInRange;
+
+        brandNames.forEach((brand, bIdx) => {
+            // Smart Hide
+            const hasBrandData = platforms.some(plat => monthsInRange.some(m => {
+                const d = db[m]?.[brand]?.[plat]?.metrics;
+                return d && Object.values(d).some(v => v > 0);
+            }));
+            if(!hasBrandData) return;
+
+            const navBtn = document.createElement('a');
+            navBtn.href = `#brand-${brand}`;
+            navBtn.className = 'nav-btn';
+            navBtn.innerText = brand;
+            navBar.appendChild(navBtn);
+
+            let platformsHtml = '';
+
+            platforms.forEach((plat, pIdx) => {
+                const conf = config[plat];
+                // Smart Hide Platform
+                const hasPlatData = monthsInRange.some(m => {
+                    const d = db[m]?.[brand]?.[plat]?.metrics;
+                    return d && Object.values(d).some(v => v > 0);
+                });
+                if(!hasPlatData) return;
+
+                // 1. Month Cards
+                let monthlyHtml = '';
+                monthsAsc.forEach((m, mIndex) => {
+                    let mData = (db[m] && db[m][brand] && db[m][brand][plat]) 
+                                ? db[m][brand][plat] 
+                                : { metrics: {}, topContent: [], trendImage: "" };
+
+                    let statusBadge = '<span class="status-badge status-neutral">🚩 起始月</span>';
+                    if (mIndex > 0) {
+                        const prevM = monthsAsc[mIndex - 1];
+                        const prevD = (db[prevM]?.[brand]?.[plat]?.metrics) || {};
+                        let mainKey = plat === 'Website' ? '總曝光次數' : '觸及人數';
+                        let currVal = mData.metrics[mainKey] || 0;
+                        let prevVal = prevD[mainKey] || 0;
+                        
+                        if (prevVal > 0) {
+                            let growth = ((currVal - prevVal) / prevVal) * 100;
+                            if (growth > 0) statusBadge = `<span class="status-badge status-up">🔥 成長 (+${growth.toFixed(1)}%)</span>`;
+                            else if (growth < 0) statusBadge = `<span class="status-badge status-down">🔻 下滑 (${growth.toFixed(1)}%)</span>`;
+                            else statusBadge = `<span class="status-badge status-neutral">➖ 持平</span>`;
+                        }
+                    }
+
+                    let cards = `<div class="metrics-grid">`;
+                    conf.metrics.forEach(key => {
+                        let val = mData.metrics[key] !== undefined ? mData.metrics[key].toLocaleString() : '-';
+                        cards += `<div class="metric-card"><div class="metric-name">${key}</div><div class="metric-value">${val}</div></div>`;
+                    });
+
+                    if (plat === 'Website') {
+                        let clicks = mData.metrics['點擊數'] || 0;
+                        let exposures = mData.metrics['總曝光次數'] || 0;
+                        let ctr = exposures > 0 ? ((clicks / exposures) * 100).toFixed(2) + '%' : '-';
+                        cards += `<div class="metric-card highlight"><div class="metric-name">⭐ 點擊率 (CTR)</div><div class="metric-value" style="color:#d97706;">${ctr}</div></div>`;
+                    } else {
+                        let interactions = mData.metrics['內容互動總數'] || 0;
+                        let reach = mData.metrics['觸及人數'] || 0;
+                        let er = reach > 0 ? ((interactions / reach) * 100).toFixed(2) + '%' : '-';
+                        cards += `<div class="metric-card highlight"><div class="metric-name">⭐ 互動率 (ER)</div><div class="metric-value" style="color:#d97706;">${er}</div></div>`;
+                    }
+                    cards += `</div>`;
+
+                    // TOP CONTENT CARDS (GRID) - Clean Fallback Version
+                    let topCards = `<div class="top-content-grid">`;
+                    if(mData.topContent && mData.topContent.length > 0) {
+                        mData.topContent.forEach(t => {
+                            let imgHtml = '';
+                            if(t.img) {
+                                imgHtml = `
+                                <div class="top-card-img-container" onclick="openLightbox('${t.img}')">
+                                    <img src="${t.img}" class="top-card-img">
+                                </div>`;
+                            } else {
+                                // Fallback to colored placeholder
+                                let fallbackClass = plat === 'Facebook' ? 'bg-fb' : (plat === 'Instagram' ? 'bg-ig' : 'bg-web');
+                                imgHtml = `<div class="top-card-img-container ${fallbackClass}">${plat}</div>`;
+                            }
+
+                            let linkHtml = t.link ? `<a href="${t.link}" target="_blank" class="top-card-link">前往貼文 🔗</a>` : '';
+                            
+                            topCards += `
+                                <div class="top-card">
+                                    ${imgHtml}
+                                    <div class="top-card-body">
+                                        <div class="top-card-title">${t.title}</div>
+                                        <div class="top-card-stats">${t.val}</div>
+                                        ${linkHtml}
+                                    </div>
+                                </div>`;
+                        });
+                    } else { topCards += `<div style="color:#999; padding:10px;">本月無熱門內容</div>`; }
+                    topCards += `</div>`;
+
+                    let imgHtml = '';
+                    if(plat === 'Website') {
+                        let imgSrc = mData.trendImage || "";
+                        let imgId = `img-${brand}-${plat}-${m}`;
+                        imgHtml = `<div><h5>📈 關鍵字/趨勢圖</h5><div class="img-preview-box" onclick="openLightbox(document.getElementById('${imgId}').src)"><img id="${imgId}" src="${imgSrc}" alt="點擊上傳"><label class="upload-btn-overlay" onclick="event.stopPropagation()"><input type="file" accept="image/*" style="display:none;" onchange="saveImageToMemory(this, '${brand}', '${plat}', '${m}', '${imgId}')">📷</label></div></div>`;
+                    }
+
+                    monthlyHtml += `
+                        <div class="month-wrapper">
+                            <div class="month-header">
+                                <div class="month-label">${m}</div>
+                                ${statusBadge}
+                            </div>
+                            ${cards}
+                            <div style="display:grid; grid-template-columns: 2fr 1fr; gap:20px;">
+                                <div><h5>🏆 熱門內容</h5>${topCards}</div>
+                                ${imgHtml}
+                            </div>
+                        </div>`;
+                });
+
+                // 2. Chart
+                const canvasId = `chart-${bIdx}-${pIdx}`;
+                const selectId = `select-${bIdx}-${pIdx}`;
+                let optionsHtml = conf.metrics.map(m => `<option value="${m}">${m}</option>`).join('');
+                let chartHtml = `
+                    <div class="chart-wrapper">
+                        <div class="chart-header"><span style="font-weight:bold; color:#666;">📈 趨勢圖表</span><select id="${selectId}" class="chart-selector" onchange="updateChart('${canvasId}', '${brand}', '${plat}', this.value)">${optionsHtml}</select></div>
+                        <div class="chart-container"><canvas id="${canvasId}"></canvas></div>
+                    </div>`;
+
+                // 3. Table
+                let tableHtml = `<div style="margin-top:30px; margin-bottom:20px;"><h5>📊 區間數據比較表 (含月增率)</h5><div class="comparison-table-wrapper"><table class="comp-table">`;
+                tableHtml += `<thead><tr><th>月份</th>`;
+                conf.metrics.forEach(m => tableHtml += `<th>${m}</th>`);
+                tableHtml += `</tr></thead><tbody>`;
+                
+                monthsInRange.forEach(m => {
+                    const monthData = (db[m] && db[m][brand] && db[m][brand][plat] && db[m][brand][plat].metrics) || {};
+                    const prevDate = new Date(m + "-01");
+                    prevDate.setMonth(prevDate.getMonth() - 1);
+                    const prevMonthStr = prevDate.toISOString().slice(0, 7);
+                    const prevData = (db[prevMonthStr] && db[prevMonthStr][brand] && db[prevMonthStr][brand][plat] && db[prevMonthStr][brand][plat].metrics) || {};
+
+                    tableHtml += `<tr><td style="font-weight:bold;">${m}</td>`;
+                    conf.metrics.forEach(k => {
+                        const val = monthData[k] !== undefined ? monthData[k] : 0;
+                        const prevVal = prevData[k] !== undefined ? prevData[k] : 0;
+                        let diffHtml = "";
+                        if(prevVal > 0) {
+                            const diff = val - prevVal;
+                            const pct = ((diff / prevVal) * 100).toFixed(1);
+                            const cls = diff > 0 ? 'up' : (diff < 0 ? 'down' : 'flat');
+                            const arrow = diff > 0 ? '▲' : (diff < 0 ? '▼' : '-');
+                            diffHtml = `<span class="diff-val ${cls}">${arrow} ${Math.abs(pct)}%</span>`;
+                        } else { diffHtml = `<span class="diff-val flat">-</span>`; }
+                        tableHtml += `<td>${val.toLocaleString()}${diffHtml}</td>`;
+                    });
+                    tableHtml += `</tr>`;
+                });
+                tableHtml += `</tbody></table></div></div>`;
+
+                // 4. AI
+                let lastData = db[end]?.[brand]?.[plat] || { metrics: {} };
+                let aiContent = lastData.aiAnalysis || "請輸入分析總結...";
+                const aiHtml = `<div class="ai-box"><div style="font-weight:bold; margin-bottom:5px;">🤖 AI 數據洞察 (全區間總結)</div><textarea class="editable-area" oninput="saveAiToMemory(this, '${brand}', '${plat}')">${aiContent}</textarea></div>`;
+
+                platformsHtml += `
+                    <div class="platform-block" style="border-left: 5px solid var(--${plat === 'Facebook'?'fb':(plat === 'Instagram'?'ig':'web')})">
+                        <div class="platform-header"><span class="plat-tag ${conf.color}">${plat}</span></div>
+                        ${monthlyHtml}
+                        ${chartHtml}
+                        ${tableHtml}
+                        ${aiHtml}
+                    </div>`;
+            });
+
+            container.innerHTML += `<div id="brand-${brand}" class="brand-section"><h2 class="brand-title">${brand}</h2>${platformsHtml}</div>`;
+
+            setTimeout(() => {
+                platforms.forEach((plat, pIdx) => {
+                    const hasPlatData = monthsInRange.some(m => { const d = db[m]?.[brand]?.[plat]?.metrics; return d && Object.values(d).some(v => v > 0); });
+                    if(hasPlatData) {
+                        const defaultMetric = config[plat].metrics[0]; 
+                        updateChart(`chart-${bIdx}-${pIdx}`, brand, plat, defaultMetric);
+                    }
+                });
+            }, 100);
+        });
+        
+        initScrollSpy();
+    }
+
+    let chartInstances = {};
+    function updateChart(canvasId, brand, plat, metricName) {
+        const start = document.getElementById('startMonth').value;
+        const end = document.getElementById('endMonth').value;
+        const months = getMonthsInRange(start, end);
+        const ctx = document.getElementById(canvasId);
+        if(!ctx) return;
+        if (chartInstances[canvasId]) chartInstances[canvasId].destroy();
+        const dataValues = months.map(m => (db[m]?.[brand]?.[plat]?.metrics?.[metricName]) || 0);
+        chartInstances[canvasId] = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: months,
+                datasets: [{
+                    label: metricName,
+                    data: dataValues,
+                    borderColor: '#4f46e5',
+                    backgroundColor: 'rgba(79, 70, 229, 0.1)',
+                    tension: 0.3,
+                    fill: true
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'top' } }, scales: { y: { beginAtZero: true } } }
+        });
+    }
+
+    function openLightbox(src) {
+        if(!src || src.includes("點擊上傳")) return;
+        document.getElementById('lightbox-img').src = src;
+        document.getElementById('lightbox').style.display = 'flex';
+    }
+    function closeLightbox() { document.getElementById('lightbox').style.display = 'none'; }
+
+    function getMonthsInRange(startStr, endStr) {
+        let arr = [];
+        let d1 = new Date(startStr);
+        let d2 = new Date(endStr);
+        if(d1 > d2) return [];
+        while (d1 <= d2) {
+            arr.push(d1.toISOString().slice(0, 7));
+            d1.setMonth(d1.getMonth() + 1);
+        }
+        return arr;
+    }
+</script>
+</body>
+</html>
